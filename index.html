@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>열차 충돌 물리 시뮬레이션</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --panel: #f2f3f5;
+      --text: #111827;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #9dd2ff;
+      --accent-hover: #7ec2ff;
+      --primary: #3186ff;
+      --danger: #de2d29;
+      --danger-bg: #ffdeec;
+      --safe: #008052;
+      --safe-bg: #daf9d4;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px 14px 36px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--card);
+      border-radius: 32px;
+      padding: 20px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .viewport {
+      width: 100%;
+      height: 230px;
+      background: var(--panel);
+      border-radius: 22px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid var(--line);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      min-height: 42px;
+      padding: 0 20px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0b192c;
+      border-color: transparent;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: #f8fafc;
+      color: var(--text);
+      border-color: #93c5fd;
+    }
+
+    .btn-secondary:hover {
+      background: #eff6ff;
+    }
+
+    .status-pill {
+      display: inline-block;
+      background: var(--panel);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      align-self: flex-start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border-radius: 22px;
+      padding: 18px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .control-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e5e9;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 6px;
+      height: 22px;
+      border-radius: 3px;
+      background: #111827;
+      cursor: pointer;
+      border: none;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 6px;
+      height: 22px;
+      border-radius: 3px;
+      background: #111827;
+      cursor: pointer;
+      border: none;
+    }
+
+    .energy-card {
+      background: var(--panel);
+      border-radius: 22px;
+      padding: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .energy-label {
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    .energy-formula {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .energy-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 32px;
+      font-weight: 500;
+      letter-spacing: -0.5px;
+      white-space: nowrap;
+    }
+
+    .energy-unit {
+      font-size: 16px;
+      color: var(--muted);
+      margin-left: 3px;
+    }
+
+    .comp-card {
+      background: var(--panel);
+      border-radius: 22px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .comp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e0e3e7;
+    }
+
+    .comp-title {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .badge-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .badge-safe {
+      background: var(--safe-bg);
+      color: var(--safe);
+    }
+
+    .badge-warn {
+      background: var(--warn-bg);
+      color: var(--warn);
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 15px;
+    }
+
+    .stat-label {
+      color: var(--muted);
+    }
+
+    .stat-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+    }
+
+    .meter-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .meter-bar {
+      width: 100%;
+      height: 8px;
+      background: #e2e5e9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .fill-danger { background: var(--danger); }
+    .fill-safe { background: var(--safe); }
+    .fill-warn { background: var(--warn); }
+
+    .disclaimer {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      font-style: italic;
+      padding: 0 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 상단 2D 물리 시뮬레이션 캔버스 -->
+    <div class="viewport">
+      <canvas id="simCanvas"></canvas>
+    </div>
+
+    <!-- 재생/초기화 버튼 -->
+    <div class="actions">
+      <button id="btnPlay" class="btn-primary">▶ 시작</button>
+      <button id="btnReset" class="btn-secondary">↻ 초기화</button>
+    </div>
+    <div id="statusBadge" class="status-pill">진입 준비 완료</div>
+
+    <!-- 슬라이더 컨트롤 패널 -->
+    <div class="panel">
+      <div class="control-group">
+        <div class="control-header">
+          <label for="sliderMass">열차 질량</label>
+          <span id="valMass" class="control-val">120 t</span>
+        </div>
+        <input id="sliderMass" type="range" min="60" max="300" step="5" value="120" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <label for="sliderSpeed">진입 속도</label>
+          <span id="valSpeed" class="control-val">45 km/h</span>
+        </div>
+        <input id="sliderSpeed" type="range" min="10" max="90" step="1" value="45" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <label for="sliderStroke">스토퍼 완충 거리</label>
+          <span id="valStroke" class="control-val">25 m</span>
+        </div>
+        <input id="sliderStroke" type="range" min="5" max="60" step="1" value="25" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <label for="sliderPassengers">탑승 인원</label>
+          <span id="valPassengers" class="control-val">200 명</span>
+        </div>
+        <input id="sliderPassengers" type="range" min="50" max="400" step="10" value="200" />
+      </div>
+    </div>
+
+    <!-- 총 운동 에너지 -->
+    <div class="energy-card">
+      <div>
+        <div class="energy-label">총 운동 에너지<br>(Kinetic Energy)</div>
+        <div class="energy-formula">E_k = ½ m v²</div>
+      </div>
+      <div class="energy-value">
+        <span id="valEnergy">9.38</span><span class="energy-unit">MJ</span>
+      </div>
+    </div>
+
+    <!-- 콘크리트 벽 비교 카드 -->
+    <div class="comp-card">
+      <div class="comp-header">
+        <span class="comp-title">콘크리트 벽</span>
+        <span id="wallBadge" class="badge badge-danger">부상 위험</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">정지 거리</span>
+        <span id="wallDist" class="stat-val">1.2 m</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">최대 감속도</span>
+        <span id="wallG" class="stat-val">6.6 G</span>
+      </div>
+      <div class="meter-wrap">
+        <div class="stat-row">
+          <span class="stat-label">추정 생존율</span>
+          <span id="wallSurvPct" class="stat-val">68%</span>
+        </div>
+        <div class="meter-bar">
+          <div id="wallMeter" class="meter-fill fill-danger" style="width: 68%;"></div>
+        </div>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">추정 안전 인원</span>
+        <span id="wallSafeCount" class="stat-val">136 / 200 명</span>
+      </div>
+    </div>
+
+    <!-- 완충 스토퍼 비교 카드 -->
+    <div class="comp-card">
+      <div class="comp-header">
+        <span class="comp-title">완충 스토퍼</span>
+        <span id="stopperBadge" class="badge badge-safe">안전 구역</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">정지 거리</span>
+        <span id="stopperDist" class="stat-val">25.0 m</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">최대 감속도</span>
+        <span id="stopperG" class="stat-val">0.3 G</span>
+      </div>
+      <div class="meter-wrap">
+        <div class="stat-row">
+          <span class="stat-label">추정 생존율</span>
+          <span id="stopperSurvPct" class="stat-val">99%</span>
+        </div>
+        <div class="meter-bar">
+          <div id="stopperMeter" class="meter-fill fill-safe" style="width: 99%;"></div>
+        </div>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">추정 안전 인원</span>
+        <span id="stopperSafeCount" class="stat-val">198 / 200 명</span>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      ※ 본 결과는 등감속 물리 모델(g = v²/2d)에 기초한 정량 비교 추정치이며 실제 충돌 시의 구조 변형과 차열 상태에 따라 차이가 발생할 수 있습니다.
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      massTon: 120,
+      speedKmh: 45,
+      strokeM: 25,
+      passengers: 200,
+      isPlaying: false,
+      xWallM: 0,
+      vWallMs: 45 / 3.6,
+      xStopperM: 0,
+      vStopperMs: 45 / 3.6
+    };
+
+    const TOTAL_TRACK_M = 100;
+    const WALL_DIST_M = 1.2;
+
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const elMass = document.getElementById('sliderMass');
+    const elSpeed = document.getElementById('sliderSpeed');
+    const elStroke = document.getElementById('sliderStroke');
+    const elPass = document.getElementById('sliderPassengers');
+    const btnPlay = document.getElementById('btnPlay');
+    const btnReset = document.getElementById('btnReset');
+    const statusBadge = document.getElementById('statusBadge');
+
+    function updateSliderTrack(input) {
+      const min = parseFloat(input.min);
+      const max = parseFloat(input.max);
+      const val = parseFloat(input.value);
+      const pct = ((val - min) / (max - min)) * 100;
+      input.style.background = `linear-gradient(to right, #111827 0%, #111827 ${pct}%, #e2e5e9 ${pct}%, #e2e5e9 100%)`;
+    }
+
+    function calcPhysics() {
+      const massKg = state.massTon * 1000;
+      const v0 = state.speedKmh / 3.6;
+      const energyMJ = (0.5 * massKg * v0 * v0) / 1e6;
+
+      const wallDecel = (v0 * v0) / (2 * WALL_DIST_M);
+      const wallG = wallDecel / 9.81;
+
+      const stopperDecel = (v0 * v0) / (2 * state.strokeM);
+      const stopperG = stopperDecel / 9.81;
+
+      const survivalPct = (g) => {
+        if (g <= 1.0) return 99;
+        if (g <= 4.0) return Math.max(90, Math.round(99 - (g - 1) * 3));
+        if (g <= 10.0) return Math.max(40, Math.round(90 - (g - 4) * 8.3));
+        if (g <= 25.0) return Math.max(5, Math.round(40 - (g - 10) * 2.3));
+        return 2;
+      };
+
+      const wallSurvPct = survivalPct(wallG);
+      const stopperSurvPct = survivalPct(stopperG);
+
+      return {
+        v0,
+        energyMJ,
+        wallDecel,
+        wallG,
+        wallSurvPct,
+        wallSafe: Math.round(state.passengers * (wallSurvPct / 100)),
+        stopperDecel,
+        stopperG,
+        stopperSurvPct,
+        stopperSafe: Math.round(state.passengers * (stopperSurvPct / 100))
+      };
+    }
+
+    function resetSimulation() {
+      const v0 = state.speedKmh / 3.6;
+      state.isPlaying = false;
+      state.xWallM = 0;
+      state.vWallMs = v0;
+      state.xStopperM = 0;
+      state.vStopperMs = v0;
+      btnPlay.textContent = '▶ 시작';
+      statusBadge.textContent = '진입 준비 완료';
+      draw();
+    }
+
+    function updateUI() {
+      const p = calcPhysics();
+      document.getElementById('valMass').textContent = `${state.massTon} t`;
+      document.getElementById('valSpeed').textContent = `${state.speedKmh} km/h`;
+      document.getElementById('valStroke').textContent = `${state.strokeM} m`;
+      document.getElementById('valPassengers').textContent = `${state.passengers} 명`;
+      document.getElementById('valEnergy').textContent = p.energyMJ.toFixed(2);
+
+      // 벽 지표
+      document.getElementById('wallDist').textContent = `${WALL_DIST_M.toFixed(1)} m`;
+      document.getElementById('wallG').textContent = `${p.wallG.toFixed(1)} G`;
+      document.getElementById('wallSurvPct').textContent = `${p.wallSurvPct}%`;
+      document.getElementById('wallMeter').style.width = `${p.wallSurvPct}%`;
+      document.getElementById('wallSafeCount').textContent = `${p.wallSafe} / ${state.passengers} 명`;
+
+      const wallBadge = document.getElementById('wallBadge');
+      const wallMeter = document.getElementById('wallMeter');
+      if (p.wallG > 8.0) {
+        wallBadge.textContent = '치명적 위험';
+        wallBadge.className = 'badge badge-danger';
+        wallMeter.className = 'meter-fill fill-danger';
+      } else if (p.wallG > 3.0) {
+        wallBadge.textContent = '부상 위험';
+        wallBadge.className = 'badge badge-danger';
+        wallMeter.className = 'meter-fill fill-danger';
+      } else {
+        wallBadge.textContent = '주의';
+        wallBadge.className = 'badge badge-warn';
+        wallMeter.className = 'meter-fill fill-warn';
+      }
+
+      // 스토퍼 지표
+      document.getElementById('stopperDist').textContent = `${state.strokeM.toFixed(1)} m`;
+      document.getElementById('stopperG').textContent = `${p.stopperG.toFixed(1)} G`;
+      document.getElementById('stopperSurvPct').textContent = `${p.stopperSurvPct}%`;
+      document.getElementById('stopperMeter').style.width = `${p.stopperSurvPct}%`;
+      document.getElementById('stopperSafeCount').textContent = `${p.stopperSafe} / ${state.passengers} 명`;
+
+      const stopperBadge = document.getElementById('stopperBadge');
+      const stopperMeter = document.getElementById('stopperMeter');
+      if (p.stopperG > 8.0) {
+        stopperBadge.textContent = '위험 구간';
+        stopperBadge.className = 'badge badge-danger';
+        stopperMeter.className = 'meter-fill fill-danger';
+      } else if (p.stopperG > 3.0) {
+        stopperBadge.textContent = '주의';
+        stopperBadge.className = 'badge badge-warn';
+        stopperMeter.className = 'meter-fill fill-warn';
+      } else {
+        stopperBadge.textContent = '안전 구역';
+        stopperBadge.className = 'badge badge-safe';
+        stopperMeter.className = 'meter-fill fill-safe';
+      }
+
+      [elMass, elSpeed, elStroke, elPass].forEach(updateSliderTrack);
+    }
+
+    function draw() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.parentElement.clientWidth || 420;
+      const h = canvas.parentElement.clientHeight || 230;
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.fillStyle = '#f2f3f5';
+      ctx.fillRect(0, 0, w, h);
+
+      const startX = 24;
+      const barrierX = w - 48;
+      const trackLen = barrierX - startX;
+      const scale = trackLen / TOTAL_TRACK_M;
+
+      const track1Y = h * 0.34;
+      const track2Y = h * 0.78;
+
+      const drawTrack = (y, label, zoneDist, isWall) => {
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(startX, y);
+        ctx.lineTo(barrierX + 20, y);
+        ctx.stroke();
+
+        // 침목
+        ctx.lineWidth = 1.5;
+        for (let sx = startX; sx <= barrierX + 14; sx += 12) {
+          ctx.beginPath();
+          ctx.moveTo(sx, y - 4);
+          ctx.lineTo(sx, y + 4);
+          ctx.stroke();
+        }
+
+        // 감속 구간 표시
+        const zonePx = zoneDist * scale;
+        const entryPx = barrierX - zonePx;
+        ctx.fillStyle = isWall ? 'rgba(222, 45, 41, 0.14)' : 'rgba(0, 128, 82, 0.14)';
+        ctx.fillRect(entryPx, y - 24, zonePx, 24);
+
+        ctx.strokeStyle = isWall ? '#de2d29' : '#008052';
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(entryPx, y - 28);
+        ctx.lineTo(entryPx, y + 6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 트랙 라벨
+        ctx.fillStyle = '#111827';
+        ctx.font = '600 12px -apple-system, sans-serif';
+        ctx.fillText(label, startX, y - 34);
+
+        // 감속 구간 길이 텍스트
+        ctx.fillStyle = isWall ? '#de2d29' : '#008052';
+        ctx.font = '600 11px ui-monospace, monospace';
+        const distText = `감속 ${zoneDist.toFixed(1)}m`;
+        const tw = ctx.measureText(distText).width;
+        ctx.fillText(distText, Math.min(barrierX - tw, entryPx - 4), y - 34);
+
+        if (isWall) {
+          ctx.fillStyle = '#6b7280';
+          ctx.fillRect(barrierX, y - 30, 18, 34);
+          ctx.strokeStyle = '#374151';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(barrierX, y - 30, 18, 34);
+        } else {
+          const currPosPx = startX + state.xStopperM * scale;
+          const compressedPx = Math.max(0, currPosPx - entryPx);
+          const bufferLen = Math.max(6, zonePx - compressedPx);
+          ctx.fillStyle = '#3186ff';
+          ctx.fillRect(barrierX, y - 30, 12, 34);
+          ctx.fillStyle = '#9dd2ff';
+          ctx.fillRect(barrierX - bufferLen, y - 16, bufferLen, 16);
+          ctx.strokeStyle = '#3186ff';
+          ctx.strokeRect(barrierX - bufferLen, y - 16, bufferLen, 16);
+          ctx.fillStyle = '#008052';
+          ctx.fillRect(barrierX - bufferLen - 5, y - 20, 5, 22);
+        }
+      };
+
+      const drawTrain = (y, xM, vMs) => {
+        const px = Math.min(barrierX, startX + xM * scale);
+        const tw = 38;
+        const th = 20;
+        const tx = px - tw;
+        const ty = y - th - 2;
+
+        ctx.fillStyle = '#2575fc';
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, tw, th, [5, 10, 2, 2]);
+        ctx.fill();
+
+        ctx.fillStyle = '#f2f3f5';
+        ctx.fillRect(tx + 6, ty + 4, 6, 5);
+        ctx.fillRect(tx + 15, ty + 4, 6, 5);
+        ctx.fillRect(tx + 24, ty + 4, 7, 5);
+
+        ctx.fillStyle = '#111827';
+        ctx.font = '600 11px ui-monospace, monospace';
+        ctx.fillText(`${Math.max(0, vMs * 3.6).toFixed(0)} km/h`, tx - 4, ty - 6);
+      };
+
+      drawTrack(track1Y, '트랙 A: 콘크리트 벽', WALL_DIST_M, true);
+      drawTrain(track1Y, state.xWallM, state.vWallMs);
+
+      drawTrack(track2Y, '트랙 B: 완충 스토퍼', state.strokeM, false);
+      drawTrain(track2Y, state.xStopperM, state.vStopperMs);
+    }
+
+    let lastTime = performance.now();
+    function step(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.isPlaying) {
+        const p = calcPhysics();
+        const wallEntryM = TOTAL_TRACK_M - WALL_DIST_M;
+        const stopperEntryM = TOTAL_TRACK_M - state.strokeM;
+
+        // 연속 적분: 트랙 A (콘크리트 벽)
+        if (state.vWallMs > 0) {
+          if (state.xWallM >= wallEntryM) {
+            state.vWallMs = Math.max(0, state.vWallMs - p.wallDecel * dt);
+          }
+          state.xWallM = Math.min(TOTAL_TRACK_M, state.xWallM + state.vWallMs * dt);
+          if (state.xWallM >= TOTAL_TRACK_M) state.vWallMs = 0;
+        }
+
+        // 연속 적분: 트랙 B (완충 스토퍼)
+        if (state.vStopperMs > 0) {
+          if (state.xStopperM >= stopperEntryM) {
+            state.vStopperMs = Math.max(0, state.vStopperMs - p.stopperDecel * dt);
+          }
+          state.xStopperM = Math.min(TOTAL_TRACK_M, state.xStopperM + state.vStopperMs * dt);
+          if (state.xStopperM >= TOTAL_TRACK_M) state.vStopperMs = 0;
+        }
+
+        if (state.vWallMs === 0 && state.vStopperMs === 0) {
+          state.isPlaying = false;
+          btnPlay.textContent = '▶ 다시 재생';
+          statusBadge.textContent = '시뮬레이션 완료';
+        }
+      }
+
+      draw();
+      requestAnimationFrame(step);
+    }
+
+    elMass.addEventListener('input', (e) => {
+      state.massTon = Number(e.target.value);
+      updateUI();
+      if (!state.isPlaying) draw();
+    });
+    elSpeed.addEventListener('input', (e) => {
+      state.speedKmh = Number(e.target.value);
+      updateUI();
+      resetSimulation();
+    });
+    elStroke.addEventListener('input', (e) => {
+      state.strokeM = Number(e.target.value);
+      updateUI();
+      resetSimulation();
+    });
+    elPass.addEventListener('input', (e) => {
+      state.passengers = Number(e.target.value);
+      updateUI();
+    });
+
+    btnPlay.addEventListener('click', () => {
+      if (state.vWallMs === 0 && state.vStopperMs === 0) {
+        resetSimulation();
+      }
+      state.isPlaying = !state.isPlaying;
+      btnPlay.textContent = state.isPlaying ? '⏸ 일시정지' : '▶ 시작';
+      statusBadge.textContent = state.isPlaying ? '시뮬레이션 진행 중...' : '일시정지됨';
+      lastTime = performance.now();
+    });
+
+    btnReset.addEventListener('click', resetSimulation);
+    window.addEventListener('resize', draw);
+
+    updateUI();
+    resetSimulation();
+    requestAnimationFrame(step);
+  </script>
+</body>
+</html>
